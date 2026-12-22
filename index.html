@@ -60,7 +60,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 </div>
 
 <section id="v1">
-  <div class="card"><h2>Identité et hall</h2><div class="row"><input id="name" placeholder="Votre nom" autocomplete="name" style="flex:2"><select id="hall" style="flex:1" aria-label="Hall"><option value="">Hall…</option><option>Hall 1</option><option>Hall 2</option><option>Hall 3</option><option>Hall 4</option><option>Hall 5</option><option>Hall 6</option><option>Hall 7</option><option>Hall 8</option><option>Peinture</option><option>V310</option></select></div></div>
+  <div class="card"><h2>Identité et hall</h2><div class="row"><select id="nameSel" style="flex:2" aria-label="Nom"></select><select id="hall" style="flex:1" aria-label="Hall"><option value="">Hall…</option><option>Hall 1</option><option>Hall 2</option><option>Hall 3</option><option>Hall 4</option><option>Hall 5</option><option>Hall 6</option><option>Hall 7</option><option>Hall 8</option><option>Peinture</option><option>V310</option><option>Parc</option><option>Maintenance</option></select></div><input id="name" class="hide" placeholder="Saisir le nom" autocomplete="name" style="margin-top:8px"></div>
   <div class="card"><h2>Alerte SOS (prévient les SST et le superviseur)</h2>
     <button class="sos" id="sos">SOS</button>
     <input id="sstMsg" placeholder="Lieu / situation (facultatif)" style="margin-top:10px"><p class="mut" style="text-align:center;margin:8px 0 0">Prévient les SST et le superviseur. Compte à rebours de 5 s pour annuler.</p>
@@ -179,7 +179,7 @@ function getPos(){
 
 function raise(type,msg){
   const a=load();
-  a.unshift({id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:$('name').value.trim()||'Anonyme',at:new Date().toLocaleString('fr-FR'),pos:last,ok:false});
+  a.unshift({id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:whoName(),at:new Date().toLocaleString('fr-FR'),pos:last,ok:false});
   save(a);render();
 }
 
@@ -333,6 +333,12 @@ $('armBtn').onclick=()=>{
   $('almTxt').textContent=armed?'Alarme active : son et vibration à chaque SOS non pris en charge.':'Active le son et la vibration sur cet appareil. À activer une fois par session.';
   checkAlarm();
 };
+
+// Liste des noms (menu Identité)
+const NOMS=["ABENZOAR JORIS", "ABIZAR FARID", "ALLIER PATRICE", "ARDOUIN WALLAS", "AUMAY ADRIEN", "AUVIN ROMAIN", "BALTHAZAR LUDIVINE", "BERLAND YOHAN", "BODIN STEPHANE", "BOISSEAU LAURENT", "BONADE DIDIER", "BRYS BOGUSLAW MARECK", "CHAIGNE JIMMY", "CLODY MAXENCE", "DEPRE GUY", "DORE ALY", "DUPRE SANDY", "FERRATY GERALD", "FOURGEOT NOAH", "GIROIRE JULIEN", "HANOT LUCAS", "HUGUET ROMAIN", "HUGUET TEDDY", "HUGUET ALEX", "JANACZEK DAVID", "JOURDIN SACHA", "KONE ADAMA", "LACAZE SAMUEL", "LAFOLIE LUDOVIC", "LAFOLIE LAETITIA", "LAGARDE JEREMY", "LE LUHERNE PASCAL", "MARTIAL DAVID", "MARTIN ROMAIN", "MEYER DIDIER", "MORIN OLIVIER", "MUKOKO DADOU", "POIRIER KEVIN", "POUET JEAN-FRANCOIS", "RETUREAU SAMUEL", "SEGARD MICKAEL", "SERCEAU BRANDON", "SIWAK RYZRARD", "TITH VANTHA", "TOURAILLE THIERY", "TROCHON FREDERIC"];
+$('nameSel').innerHTML='<option value="">Nom…</option>'+NOMS.map(n=>'<option>'+n+'</option>').join('')+'<option value="__autre">Autre (saisir un nom)</option>';
+$('nameSel').onchange=()=>{const a=$('nameSel').value==='__autre';$('name').classList.toggle('hide',!a);if(a)$('name').focus()};
+function whoName(){const v=$('nameSel').value;return (v==='__autre'?$('name').value.trim():v)||'Anonyme'}
 
 // Liste des SST et notifications push (téléphones inscrits uniquement)
 const VAPID_KEY="";   // clé Web Push : console Firebase > Paramètres > Cloud Messaging > Certificats Web Push

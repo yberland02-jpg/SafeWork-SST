@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SafeWork – Protection du travailleur isolé</title>
 <meta name="theme-color" content="#1d6fe8">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f6f8;--card:#fff;--tx:#1b1f27;--mut:#6b7280;--bd:#e2e5ea;--ac:#1d6fe8;--rd:#d92d20;--gn:#12a150;--or:#e8890c}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1217;--card:#181d25;--tx:#eef1f5;--mut:#9aa4b2;--bd:#2a313c}}
@@ -74,6 +75,12 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 
 <section id="v2" class="hide">
   <div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="b" id="logout" style="background:var(--mut);padding:6px 12px">Se déconnecter</button></div>
+  <div class="card"><h2>SST inscrits (reçoivent les SOS sur leur téléphone)</h2>
+  <div class="row"><input id="sstNom" placeholder="Nom" style="flex:2"><input id="sstTel" type="tel" placeholder="Tél. (facultatif)" style="flex:2"></div>
+  <button class="b" id="sstAdd" style="width:100%;margin-top:8px">Ajouter à la liste</button>
+  <div id="sstList" style="margin-top:10px"></div>
+  <p class="mut" id="sstNote" style="margin:8px 0 0"></p>
+</div>
   <div class="card"><h2>Statistiques</h2>
   <div class="kpis" id="kpis"></div>
   <details id="statDet" style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Voir les graphiques</summary><div id="statsBox"></div></details>
@@ -85,6 +92,11 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
   <p class="mut">Les alertes sont partagées entre appareils uniquement si Firebase est configuré (voir README). Sans configuration, elles restent sur cet appareil.</p>
 </section>
 <section id="v3" class="hide">
+  <div class="card"><h2>Recevoir les SOS sur ce téléphone</h2>
+  <select id="meSst" aria-label="Mon nom"></select>
+  <button class="b" id="pushBtn" style="width:100%;margin-top:8px">🔔 Activer les notifications</button>
+  <p class="mut" id="pushMsg" style="margin:8px 0 0">Seuls les SST de la liste peuvent s’inscrire. À faire une fois sur chaque téléphone.</p>
+</div>
   <div class="card"><h2>Alertes SST</h2><div id="listS"></div></div>
   <p class="mut">Cet écran reçoit les SOS et les alertes de prévoyance, comme celui du superviseur.</p>
 </section>
@@ -114,6 +126,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
@@ -124,7 +137,7 @@ let last=null,pTimer=null,pEnd=0,cdTimer=null;
 // ===== CONFIGURATION FIREBASE (facultative) =====
 // Laisser databaseURL vide = mode local (alertes visibles uniquement sur cet appareil).
 // Renseigner les valeurs de votre projet Firebase (Realtime Database) pour partager les alertes en temps réel entre appareils.
-const FIREBASE_CONFIG={apiKey:"AIzaSyCEDh4DBz99QWKKulIxE3maPFtUsI__1t8",authDomain:"safework-sst-a366b.firebaseapp.com",databaseURL:"https://safework-sst-a366b-default-rtdb.firebaseio.com",projectId:"safework-sst-a366b",appId:"1:530305533847:web:d2640761eced881b4666d2"};
+const FIREBASE_CONFIG={apiKey:"AIzaSyCEDh4DBz99QWKKulIxE3maPFtUsI__1t8",authDomain:"safework-sst-a366b.firebaseapp.com",databaseURL:"https://safework-sst-a366b-default-rtdb.firebaseio.com",projectId:"safework-sst-a366b",appId:"1:530305533847:web:d2640761eced881b4666d2",messagingSenderId:"530305533847"};
 const DB_PATH='pti/alertes';
 let db=null;
 function setCloud(ok){$('cloud').textContent=db?(ok?'☁️ Connecté : alertes partagées en temps réel':'⚠️ Connexion Firebase perdue : données locales'):'Mode local : alertes non partagées entre appareils (voir README)'}
@@ -321,8 +334,61 @@ $('armBtn').onclick=()=>{
   checkAlarm();
 };
 
+// Liste des SST et notifications push (téléphones inscrits uniquement)
+const VAPID_KEY="";   // clé Web Push : console Firebase > Paramètres > Cloud Messaging > Certificats Web Push
+const SST_KEY='safework_sst';
+let SST=[],sstRef=null;
+const hasCloud=()=>!!(FIREBASE_CONFIG.databaseURL&&window.firebase&&db);
+function sstSaveLocal(){try{localStorage.setItem(SST_KEY,JSON.stringify(SST))}catch(e){}}
+function initSst(){
+  if(hasCloud()){
+    sstRef=firebase.database().ref('pti/sst');
+    sstRef.on('value',s=>{const v=s.val()||{};SST=Object.entries(v).filter(e=>e[1]).map(e=>Object.assign({id:e[0]},e[1]));renderSst()});
+  }else{try{SST=JSON.parse(localStorage.getItem(SST_KEY)||'[]')}catch(e){SST=[]}renderSst()}
+}
+function renderSst(){
+  $('sstList').innerHTML=SST.length?SST.map(x=>'<div class="alert" style="border-color:'+(x.actif?'var(--gn)':'var(--bd)')+'"><b>'+esc(x.nom)+'</b>'+(x.tel?' · '+esc(x.tel):'')+'<div class="mut">'+(x.notif?'📲 notifications activées':'notifications non activées')+(x.actif?'':' · suspendu')+'</div><a href="#" data-sst="'+x.id+'" data-act="toggle">'+(x.actif?'Suspendre':'Réactiver')+'</a> · <a href="#" data-sst="'+x.id+'" data-act="del">Supprimer</a></div>').join(''):'<p class="mut">Aucun SST inscrit.</p>';
+  let me='';try{me=localStorage.getItem('sw_me_sst')||''}catch(e){}
+  const cur=$('meSst').value||me;
+  $('meSst').innerHTML='<option value="">Choisir mon nom…</option>'+SST.map(x=>'<option value="'+x.id+'">'+esc(x.nom)+'</option>').join('');
+  $('meSst').value=cur;
+  $('sstNote').textContent=hasCloud()?'Seuls les SST actifs avec notifications activées sont alertés par le serveur.':'Mode local : la liste reste sur cet appareil et aucune notification ne peut être envoyée (Firebase requis).';
+}
+$('sstAdd').onclick=()=>{
+  const nom=$('sstNom').value.trim(),tel=$('sstTel').value.trim();if(!nom)return;
+  const o={nom,tel,actif:true};
+  if(sstRef)sstRef.push(o);else{SST.push(Object.assign({id:String(Date.now())},o));sstSaveLocal();renderSst()}
+  $('sstNom').value='';$('sstTel').value='';
+};
+document.addEventListener('click',e=>{
+  const t=e.target,id=t.dataset&&t.dataset.sst;if(!id)return;e.preventDefault();
+  if(t.dataset.act==='del'){
+    if(sstRef){sstRef.child(id).remove();firebase.database().ref('pti/sstTokens/'+id).remove()}
+    else{SST=SST.filter(x=>x.id!==id);sstSaveLocal();renderSst()}
+  }else{
+    const x=SST.find(y=>y.id===id);if(!x)return;
+    if(sstRef)sstRef.child(id).update({actif:!x.actif});else{x.actif=!x.actif;sstSaveLocal();renderSst()}
+  }
+});
+$('pushBtn').onclick=async()=>{
+  const m=t=>{$('pushMsg').textContent=t},id=$('meSst').value;
+  if(!id){m('Choisissez votre nom dans la liste.');return}
+  if(!sstRef){m('Les notifications nécessitent Firebase (voir README).');return}
+  if(!VAPID_KEY||!firebase.messaging||!('serviceWorker' in navigator)||!('Notification' in window)){m('Notifications indisponibles : clé Web Push manquante ou navigateur non compatible (sur iPhone, installez d’abord l’application sur l’écran d’accueil).');return}
+  try{
+    if(await Notification.requestPermission()!=='granted'){m('Autorisation refusée : activez les notifications dans les réglages du navigateur.');return}
+    const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    const token=await firebase.messaging().getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+    if(!token){m('Impossible d’obtenir le jeton de notification.');return}
+    await firebase.database().ref('pti/sstTokens/'+id).set({token,at:Date.now()});
+    await sstRef.child(id).update({notif:true});
+    try{localStorage.setItem('sw_me_sst',id)}catch(e){}
+    m('✔ Ce téléphone est inscrit : il recevra les SOS, même en veille (selon les réglages du téléphone, voir README).');
+  }catch(e){m('Échec de l’inscription : '+((e&&e.message)||'erreur'))}
+};
+
 // Connexion superviseur (SHA-256 du mot de passe, voir README pour le changer)
-const SUP_HASH="56a0fa2ee9f554236a60d89f3bfcc12dc5b12736d286b22e72ab6b762e452eaa";
+const SUP_HASH="c152ece4be775acfdb466f8aac05af5f80464a7fdf23d0a786bfd126bc5ba6a4";
 let supOk=false;try{supOk=sessionStorage.getItem('sw_sup')==='1'}catch(e){}
 async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('safework:'+t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function openLogin(){$('lgErr').textContent='';$('lgPw').value='';$('lg').style.display='flex';$('lgPw').focus()}
@@ -341,7 +407,7 @@ $('logout').onclick=()=>{supOk=false;try{sessionStorage.removeItem('sw_sup')}cat
 function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList.toggle('hide',n===1);[1,2,3].forEach(i=>{$('v'+i).classList.toggle('hide',n!==i);$('t'+i).classList.toggle('on',n===i)});render()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 
-getPos();render();initCloud();
+getPos();render();initCloud();initSst();
 </script>
 </body>
 </html>

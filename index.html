@@ -70,7 +70,6 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
     <p class="mut">Sans confirmation avant la fin, une alerte est envoyée.</p></div>
     <div id="pRun" class="hide"><div class="big" id="pT">--:--</div><div class="row" style="margin-top:10px"><button class="b g" id="pOk" style="flex:1">Tout va bien (+ même durée)</button><button class="b o" id="pStop">Arrêter</button></div></div>
   </div>
-  <div class="card"><h2>Position</h2><div id="pos" class="mut">En attente…</div></div>
 </section>
 
 <section id="v2" class="hide">
@@ -106,7 +105,10 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 <div id="pc"><div class="card">
   <h2>Prise en charge de la victime</h2>
   <div class="mut" id="pcT"></div>
-  <label for="pcWho">Responsable de la prise en charge *</label><input id="pcWho" placeholder="Nom et fonction">
+  <label>Responsable(s) de la prise en charge * (liste des SST)</label>
+  <div class="g2" id="pcWhoBox"></div>
+  <label for="pcWho">Autre intervenant (hors liste)</label><input id="pcWho" placeholder="Nom et fonction (facultatif)">
+  <p class="mut" id="pcErr" style="color:var(--rd);margin:6px 0 0"></p>
   <label for="pcEtat">État de la victime</label>
   <select id="pcEtat"><option>Consciente et réactive</option><option>Consciente, confuse ou choquée</option><option>Blessée, consciente</option><option>Inconsciente</option><option>Ne répond pas / injoignable</option></select>
   <label>Actions engagées</label>
@@ -132,7 +134,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 <script>
 const $=id=>document.getElementById(id);
 const KEY='safework_alerts';
-let last=null,pTimer=null,pEnd=0,cdTimer=null;
+let pTimer=null,pEnd=0,cdTimer=null;
 
 // ===== CONFIGURATION FIREBASE (facultative) =====
 // Laisser databaseURL vide = mode local (alertes visibles uniquement sur cet appareil).
@@ -169,24 +171,16 @@ function initCloud(){
   }catch(e){db=null;setCloud(false)}
 }
 
-function getPos(){
-  if(!navigator.geolocation){$('pos').textContent='Géolocalisation indisponible.';return}
-  navigator.geolocation.watchPosition(p=>{
-    last={lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy)};
-    $('pos').textContent=last.lat.toFixed(5)+', '+last.lon.toFixed(5)+' (±'+last.acc+' m)';
-  },e=>{$('pos').textContent='Position non disponible ('+e.message+'). L’alerte sera envoyée sans coordonnées.'},{enableHighAccuracy:true});
-}
 
 function raise(type,msg){
   const a=load();
-  a.unshift({id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:whoName(),at:new Date().toLocaleString('fr-FR'),pos:last,ok:false});
+  a.unshift({id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:whoName(),at:new Date().toLocaleString('fr-FR'),ok:false});
   save(a);render();
 }
 
 function fill(el,a){
   el.innerHTML=a.length?a.map(x=>
     '<div class="alert'+(x.ok?' ok':'')+'"><span class="tag'+(x.type==='SST'?' sst':'')+'">'+x.type+'</span><b>'+esc(x.who)+'</b>'+(x.hall?' <span class="mut">· '+esc(x.hall)+'</span>':'')+'<div class="mut">'+x.at+'</div>'+(x.msg?'<div>'+esc(x.msg)+'</div>':'')+
-    (x.pos?'<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat='+x.pos.lat+'&mlon='+x.pos.lon+'#map=17/'+x.pos.lat+'/'+x.pos.lon+'">Voir la position</a>':'<span class="mut">Position inconnue</span>')+
     (!x.pc&&Date.now()-x.id>ESC?'<div class="esc">⚠ RELANCE : aucune prise en charge depuis '+Math.floor((Date.now()-x.id)/60000)+' min</div>':'')+(x.pc?pcHtml(x):'<div style="margin-top:6px"><a href="#" data-id="'+x.id+'">Prendre en charge la victime</a></div>')+'</div>').join(''):'<p class="mut">Aucune alerte.</p>';
 }
 function render(){const a=load();fill($('list'),a.filter(x=>x.type==='SOS'||x.type==='PRÉVOYANCE'));fill($('listS'),a);renderStats();checkAlarm()}
@@ -230,7 +224,10 @@ function pcHtml(x){const p=x.pc;return '<div class="pcs"><b>'+esc(p.st)+'</b> ·
 function openPc(id){
   pcId=id;const x=load().find(y=>String(y.id)===id);if(!x)return;const p=x.pc||{};
   $('pcT').textContent=x.who+' · '+x.type+' · '+x.at;
-  $('pcWho').value=p.who||'';$('pcEtat').value=p.etat||'Consciente et réactive';
+  const sel=p.whoList&&p.whoList.length?p.whoList:(p.who?[p.who]:[]),names=SST.map(y=>y.nom);
+  $('pcWhoBox').innerHTML=SST.length?SST.map((y,i)=>'<div class="chk"><input type="checkbox" class="pcWk" id="pcWk'+i+'" value="'+esc(y.nom)+'"><label for="pcWk'+i+'" style="margin:0">'+esc(y.nom)+'</label></div>').join(''):'<p class="mut" style="grid-column:1/-1">Aucun SST dans la liste : ajoutez-les dans l’onglet Superviseur, ou saisissez un nom ci-dessous.</p>';
+  setChk('pcWk',sel);$('pcWho').value=sel.filter(n=>!names.includes(n)).join(', ');$('pcErr').textContent='';
+  $('pcEtat').value=p.etat||'Consciente et réactive';
   document.querySelectorAll('.pcA').forEach(c=>{c.checked=(p.act||[]).includes(c.value)});
   setChk('pcZk',p.zones);setChk('pcNk',p.types);$('pcAutre').value=p.autre||'';
   $('pcNote').value=p.note||'';$('pcSt').value=p.st||'En cours';
@@ -238,10 +235,11 @@ function openPc(id){
 }
 $('pcX').onclick=()=>{$('pc').style.display='none'};
 $('pcSave').onclick=()=>{
-  if(!$('pcWho').value.trim()){$('pcWho').focus();return}
+  const L=[...chk('pcWk'),...$('pcWho').value.split(',').map(t=>t.trim()).filter(Boolean)];
+  if(!L.length){$('pcErr').textContent='Choisissez au moins un responsable dans la liste (ou saisissez un nom).';return}
   const a=load();
   a.forEach(x=>{if(String(x.id)===pcId){
-    x.pc={who:$('pcWho').value.trim(),etat:$('pcEtat').value,act:[...document.querySelectorAll('.pcA')].filter(c=>c.checked).map(c=>c.value),note:$('pcNote').value.trim(),zones:chk('pcZk'),types:chk('pcNk'),autre:$('pcAutre').value.trim(),st:$('pcSt').value,at:(x.pc&&x.pc.at)||new Date().toLocaleString('fr-FR'),ts:(x.pc&&x.pc.ts)||Date.now(),ct:$('pcSt').value==='Clôturée'?((x.pc&&x.pc.ct)||Date.now()):null};
+    x.pc={who:L.join(', '),whoList:L,etat:$('pcEtat').value,act:[...document.querySelectorAll('.pcA')].filter(c=>c.checked).map(c=>c.value),note:$('pcNote').value.trim(),zones:chk('pcZk'),types:chk('pcNk'),autre:$('pcAutre').value.trim(),st:$('pcSt').value,at:(x.pc&&x.pc.at)||new Date().toLocaleString('fr-FR'),ts:(x.pc&&x.pc.ts)||Date.now(),ct:$('pcSt').value==='Clôturée'?((x.pc&&x.pc.ct)||Date.now()):null};
     x.ok=x.pc.st==='Clôturée';
   }});
   save(a);$('pc').style.display='none';render();
@@ -270,8 +268,9 @@ function renderStats(){
 }
 function expMsg(t){$('expMsg').textContent=t}
 function saveFile(name,data){const b=data instanceof Blob?data:new Blob([data],{type:name.endsWith('.xlsx')?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':'text/csv;charset=utf-8'});const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-function avgBy(a,f){const m={};a.forEach(x=>{const v=f(x);if(v==null||isNaN(v))return;const k=x.pc.who.trim();(m[k]=m[k]||[]).push(v)});return Object.entries(m).map(([k,l])=>[k,+(l.reduce((s,v)=>s+v,0)/l.length).toFixed(1)]).sort((p,q)=>q[1]-p[1])}
-function sets(a){const pcs=a.filter(x=>x.pc);return[['Interventions par SST',cnt(pcs.map(x=>x.pc.who.trim()))],['Zones blessées',cnt(pcs.flatMap(x=>x.pc.zones||[]))],['Délai moyen de prise en charge par SST (min)',avgBy(pcs,x=>x.pc.ts?(x.pc.ts-x.id)/60000:null)],['Durée moyenne d’intervention par SST (min)',avgBy(pcs,x=>x.pc.ct?(x.pc.ct-x.pc.ts)/60000:null)],['Alertes par type',cnt(a.map(x=>x.type))],['Alertes par jour',cnt(a.map(x=>new Date(x.id).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})))],['Alertes par hall',cnt(a.filter(x=>x.hall).map(x=>x.hall))],['Nature des blessures',cnt(pcs.flatMap(x=>x.pc.types||[]))],['État des victimes',cnt(pcs.map(x=>x.pc.etat))]]}
+function whoOf(x){const p=x.pc;return (p.whoList&&p.whoList.length?p.whoList:[p.who||'—']).map(n=>String(n).trim())}
+function avgBy(a,f){const m={};a.forEach(x=>{const v=f(x);if(v==null||isNaN(v))return;whoOf(x).forEach(k=>{(m[k]=m[k]||[]).push(v)})});return Object.entries(m).map(([k,l])=>[k,+(l.reduce((s,v)=>s+v,0)/l.length).toFixed(1)]).sort((p,q)=>q[1]-p[1])}
+function sets(a){const pcs=a.filter(x=>x.pc);return[['Interventions par SST',cnt(pcs.flatMap(whoOf))],['Zones blessées',cnt(pcs.flatMap(x=>x.pc.zones||[]))],['Délai moyen de prise en charge par SST (min)',avgBy(pcs,x=>x.pc.ts?(x.pc.ts-x.id)/60000:null)],['Durée moyenne d’intervention par SST (min)',avgBy(pcs,x=>x.pc.ct?(x.pc.ct-x.pc.ts)/60000:null)],['Alertes par type',cnt(a.map(x=>x.type))],['Alertes par jour',cnt(a.map(x=>new Date(x.id).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})))],['Alertes par hall',cnt(a.filter(x=>x.hall).map(x=>x.hall))],['Nature des blessures',cnt(pcs.flatMap(x=>x.pc.types||[]))],['État des victimes',cnt(pcs.map(x=>x.pc.etat))]]}
 function chartPng(title,rows){
   const r=topN(rows.filter(v=>v[1]>0)),tot=r.reduce((s,v)=>s+v[1],0),W=720,H=Math.max(300,70+r.length*28),c=document.createElement('canvas');c.width=W;c.height=H;
   const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
@@ -298,7 +297,7 @@ async function buildXlsx(rows,a){
 }
 $('exp').onclick=async()=>{
   const a=load();if(!a.length){expMsg('Aucune alerte à exporter.');return}
-  const rows=a.map(x=>{const p=x.pc||{};return{'Date':new Date(x.id).toLocaleString('fr-FR'),'Type':x.type,'Travailleur':x.who,'Hall':x.hall||'','Lieu / situation':x.msg||'','Latitude':x.pos?x.pos.lat:'','Longitude':x.pos?x.pos.lon:'','Statut':p.st||'Sans prise en charge','Responsable':p.who||'','État victime':p.etat||'','Zones blessées':(p.zones||[]).join(', '),'Nature des blessures':(p.types||[]).join(', '),'Précision':p.autre||'','Actions':(p.act||[]).join(', '),'Observations':p.note||'','Délai prise en charge (min)':p.ts?+((p.ts-x.id)/60000).toFixed(1):'','Durée intervention (min)':p.ct?+((p.ct-p.ts)/60000).toFixed(1):''}});
+  const rows=a.map(x=>{const p=x.pc||{};return{'Date':new Date(x.id).toLocaleString('fr-FR'),'Type':x.type,'Travailleur':x.who,'Hall':x.hall||'','Lieu / situation':x.msg||'','Statut':p.st||'Sans prise en charge','Responsable':p.who||'','État victime':p.etat||'','Zones blessées':(p.zones||[]).join(', '),'Nature des blessures':(p.types||[]).join(', '),'Précision':p.autre||'','Actions':(p.act||[]).join(', '),'Observations':p.note||'','Délai prise en charge (min)':p.ts?+((p.ts-x.id)/60000).toFixed(1):'','Durée intervention (min)':p.ct?+((p.ct-p.ts)/60000).toFixed(1):''}});
   try{
     let data,name;
     if(window.ExcelJS){data=await buildXlsx(rows,a);name='alertes-pti.xlsx'}else if(window.XLSX){
@@ -316,7 +315,23 @@ $('exp').onclick=async()=>{
 
 // Alarme SST / superviseur
 let armed=false,curTab=1,almTimer=null,ctx=null;const muted=new Set();
-function beep(){try{const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ctx.destination);o.start();o.frequency.setValueAtTime(660,ctx.currentTime+.25);o.stop(ctx.currentTime+.5)}catch(e){}}
+function beepFallback(){try{const o=ctx.createOscillator(),g=ctx.createGain();o.type='square';o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(ctx.destination);o.start();o.frequency.setValueAtTime(660,ctx.currentTime+.25);o.stop(ctx.currentTime+.5)}catch(e){}}
+let wavUrl=null,aud=null,wl=null;
+function makeWav(){
+  const sr=16000,n=Math.floor(sr*.9),buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
+  const ws=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ws(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=i/sr,f=(Math.floor(t*4)%2)?660:880,e=i<n-300?1:(n-i)/300;v.setInt16(44+i*2,Math.sign(Math.sin(2*Math.PI*f*t))*.7*e*32767,true)}
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+// Son via un lecteur audio HTML (joue aussi quand l'iPhone est en mode silencieux), repli sur WebAudio
+function beep(){
+  try{
+    aud=aud||new Audio(wavUrl=wavUrl||makeWav());aud.volume=1;aud.currentTime=0;
+    const pr=aud.play();if(pr&&pr.catch)pr.catch(()=>{beepFallback();$('almTxt').textContent='⚠️ Son bloqué par le navigateur : touchez « Désactiver », puis « Activer » l’alarme.'});
+  }catch(e){beepFallback()}
+}
+document.addEventListener('visibilitychange',()=>{if(armed&&!document.hidden&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})});
 function ring(){beep();try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,400])}catch(e){}}
 function pending(){return load().filter(x=>x.type==='SOS'&&!x.pc)}
 function checkAlarm(){
@@ -328,9 +343,9 @@ document.addEventListener('click',e=>{if(e.target.id==='mute'){pending().forEach
 window.addEventListener('storage',e=>{if(e.key===KEY)render()});
 $('armBtn').onclick=()=>{
   armed=!armed;
-  if(armed){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.resume)ctx.resume()}catch(e){}ring()}
+  if(armed){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.resume)ctx.resume()}catch(e){}try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})}catch(e){}ring()}else{try{if(wl){wl.release();wl=null}}catch(e){}}
   $('armBtn').textContent=armed?'🔕 Désactiver l’alarme':'🔔 Activer l’alarme (SST / superviseur)';
-  $('almTxt').textContent=armed?'Alarme active : son et vibration à chaque SOS non pris en charge.':'Active le son et la vibration sur cet appareil. À activer une fois par session.';
+  $('almTxt').textContent=armed?'Alarme active (un bip de test vient de jouer). Gardez cette page ouverte, l’écran allumé et le volume média au maximum.':'Active le son et la vibration sur cet appareil. À activer une fois par session.';
   checkAlarm();
 };
 
@@ -413,7 +428,7 @@ $('logout').onclick=()=>{supOk=false;try{sessionStorage.removeItem('sw_sup')}cat
 function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList.toggle('hide',n===1);[1,2,3].forEach(i=>{$('v'+i).classList.toggle('hide',n!==i);$('t'+i).classList.toggle('on',n===i)});render()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 
-getPos();render();initCloud();initSst();
+render();initCloud();initSst();
 </script>
 </body>
 </html>

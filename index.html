@@ -38,20 +38,20 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 #pc{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;overflow:auto;z-index:8;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #pc .card{width:100%;max-width:480px;margin:0}
 .tag.sst{background:var(--ac)}
-#rpt{display:none}
-@page{size:A4;margin:15mm}
-@media print{
-  body.pr main,body.pr #ov,body.pr #pc,body.pr #lg{display:none!important}
-  body.pr{background:#fff;color:#000}
-  body.pr #rpt{display:block;color:#000;background:#fff;font:11pt/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  #rpt h1{font-size:20pt;margin:0 0 2px}#rpt h2{font-size:13pt;margin:16px 0 6px;border-bottom:1.5px solid #000;padding-bottom:2px}
-  #rpt .sub{color:#444;margin:0 0 8px;font-size:10pt}
-  #rpt table{width:100%;border-collapse:collapse}#rpt th,#rpt td{border:1px solid #888;padding:5px 8px;text-align:left;vertical-align:top}
-  #rpt th{width:38%;background:#eee;font-weight:600}
-  #rpt .sig{display:flex;gap:24px}#rpt .sig div{flex:1;border:1px solid #888;padding:8px;min-height:90px}
-  #rpt .lines{height:90px;border:1px solid #888;background:repeating-linear-gradient(#fff,#fff 21px,#bbb 22px)}
-  #rpt .foot{margin-top:14px;font-size:9pt;color:#555;text-align:center}
-}
+#rpt{display:none;color:#000;background:#fff;font:10pt/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#rpt.meas{display:block!important;position:absolute;left:-10000px;top:0;width:186mm;visibility:hidden}
+@page{size:A4;margin:12mm}
+#rpt .rh{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:.3em}
+#rpt h1{font-size:1.7em;margin:0}#rpt .sub{font-size:.85em;color:#444;text-align:right}
+#rpt h2{font-size:1.05em;margin:.8em 0 .3em}
+#rpt .cols{display:flex;gap:1em}#rpt .cols>div{flex:1;min-width:0}
+#rpt table{width:100%;border-collapse:collapse}#rpt th,#rpt td{border:1px solid #888;padding:.25em .5em;text-align:left;vertical-align:top}
+#rpt th{width:38%;background:#eee;font-weight:600}
+#rpt .sig{display:flex;gap:.6em}#rpt .sig div{flex:1;border:1px solid #888;padding:.4em;min-height:6em;font-size:.9em}
+#rpt .lines{height:6.6em;border:1px solid #888;background:repeating-linear-gradient(#fff,#fff 1.45em,#bbb 1.5em)}
+#rpt .foot{margin:.8em 0 0;font-size:.8em;color:#555;text-align:center}
+#rpt,#rpt *{break-inside:avoid}
+@media print{body.pr main,body.pr #ov,body.pr #pc,body.pr #lg{display:none!important}body.pr{background:#fff;color:#000}body.pr #rpt{display:block}}
 .pie{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.pie svg{flex:none}.legend{flex:1;min-width:150px}.lg{display:grid;grid-template-columns:12px 1fr auto;gap:6px;align-items:center;font-size:13px;margin:3px 0}.lg i{display:block;width:12px;height:12px;border-radius:3px}.lg span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:var(--bg);border-radius:10px;padding:8px;text-align:center}.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:var(--mut)}
 .ch{margin-top:14px}.ch h3{font-size:14px;margin:0 0 6px}.br{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trk{background:var(--bg);border-radius:6px}.br i{display:block;height:12px;border-radius:6px;background:var(--ac)}.br b{text-align:right}
@@ -267,17 +267,23 @@ function rptHtml(x){
   const p=x.pc||{},f=t=>t?new Date(t).toLocaleString('fr-FR'):'—',m=v=>v==null||isNaN(v)?'—':(+v.toFixed(1))+' min';
   const L=a=>a&&a.length?a.join(', '):'';
   const row=(k,v)=>'<tr><th>'+k+'</th><td>'+(v&&String(v).length?esc(String(v)):'—')+'</td></tr>';
-  return '<h1>Rapport d’intervention SST</h1><p class="sub">Référence '+x.id+' · édité le '+new Date().toLocaleString('fr-FR')+'</p>'+
-  '<h2>1. Alerte</h2><table>'+row('Type d’alerte',x.type)+row('Date et heure de l’alerte',f(x.id))+row('Travailleur concerné',x.who)+row('Hall / zone',x.hall)+row('Précision (lieu, situation)',x.msg)+'</table>'+
-  '<h2>2. Intervention</h2><table>'+row('Responsable(s) de la prise en charge',p.whoList&&p.whoList.length?L(p.whoList):p.who)+row('Prise en charge le',f(p.ts))+row('Délai de prise en charge',m(p.ts?(p.ts-x.id)/60000:null))+row('Clôture le',f(p.ct))+row('Durée de l’intervention',m(p.ct&&p.ts?(p.ct-p.ts)/60000:null))+row('Statut',p.st)+'</table>'+
-  '<h2>3. État de la victime</h2><table>'+row('État',p.etat)+row('Zones blessées',L(p.zones))+row('Nature des blessures',L(p.types))+row('Précision sur les blessures',p.autre)+row('Actions engagées',L(p.act))+row('Observations',p.note)+'</table>'+
-  '<h2>4. Validation</h2><div class="sig"><div>Responsable de l’intervention<br><br><br>Nom, date et signature</div><div>Superviseur<br><br><br>Nom, date et signature</div></div>'+
-  '<h2>Observations du superviseur</h2><div class="lines"></div>'+
+  return '<div class="rh"><h1>Rapport d’intervention SST</h1><div class="sub">Réf. '+x.id+'<br>Édité le '+new Date().toLocaleString('fr-FR')+'</div></div>'+
+  '<div class="cols"><div><h2>1. Alerte</h2><table>'+row('Type d’alerte',x.type)+row('Date et heure',f(x.id))+row('Travailleur',x.who)+row('Hall / zone',x.hall)+row('Lieu, situation',x.msg)+'</table></div>'+
+  '<div><h2>2. Intervention</h2><table>'+row('Responsable(s)',p.whoList&&p.whoList.length?L(p.whoList):p.who)+row('Prise en charge',f(p.ts))+row('Délai de prise en charge',m(p.ts?(p.ts-x.id)/60000:null))+row('Clôture',f(p.ct))+row('Durée d’intervention',m(p.ct&&p.ts?(p.ct-p.ts)/60000:null))+row('Statut',p.st)+'</table></div></div>'+
+  '<h2>3. État de la victime</h2><table>'+row('État',p.etat)+row('Zones blessées',L(p.zones))+row('Nature des blessures',L(p.types))+row('Précision',p.autre)+row('Actions engagées',L(p.act))+row('Observations',p.note)+'</table>'+
+  '<div class="cols"><div><h2>4. Signatures</h2><div class="sig"><div>Responsable de l’intervention<br>Nom, date, signature</div><div>Superviseur<br>Nom, date, signature</div></div></div>'+
+  '<div><h2>Observations du superviseur</h2><div class="lines"></div></div></div>'+
   '<p class="foot">SafeWork PTI · version '+APP_VERSION+'</p>';
 }
 function printReport(id){
   const x=load().find(y=>String(y.id)===String(id));if(!x||!x.pc)return;
-  $('rpt').innerHTML=rptHtml(x);document.body.classList.add('pr');
+  const box=$('rpt');box.innerHTML=rptHtml(x);
+  // Tient sur une seule page A4 : on réduit la taille du texte tant que le contenu dépasse la hauteur imprimable
+  box.classList.add('meas');
+  let fs=10;box.style.fontSize=fs+'pt';
+  while(box.scrollHeight>990&&fs>6){fs-=.5;box.style.fontSize=fs+'pt'}
+  box.classList.remove('meas');
+  document.body.classList.add('pr');
   setTimeout(()=>window.print(),50);
 }
 window.addEventListener('afterprint',()=>document.body.classList.remove('pr'));
@@ -467,7 +473,7 @@ function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 
 // Version de l'application : à modifier ici ET dans version.json à chaque mise en ligne
-const APP_VERSION='1.1.0',APP_DATE='23/12/2026';
+const APP_VERSION='1.1.1',APP_DATE='23/12/2026';
 $('ver').textContent='v'+APP_VERSION;
 $('foot').textContent='SafeWork PTI · version '+APP_VERSION+' du '+APP_DATE;
 async function checkUpdate(){

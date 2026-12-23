@@ -50,8 +50,9 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 </head>
 <body>
 <main>
-<h1>🛡️ SafeWork <span class="mut">PTI</span></h1>
+<h1>🛡️ SafeWork <span class="mut">PTI</span> <span class="mut" id="ver" style="font-size:12px;font-weight:400;margin-left:4px"></span></h1>
 <p class="mut" id="cloud" style="margin:-6px 0 12px"></p>
+<div id="upd" class="esc hide" style="margin:0 0 12px">🔄 Nouvelle version disponible (<span id="updV"></span>). <button class="b" id="updBtn" style="margin-left:8px;padding:4px 10px;background:#fff;color:#000">Mettre à jour</button></div>
 <nav><button id="t1" class="on">Travailleur</button><button id="t2">Superviseur</button><button id="t3">SST</button></nav>
 <div class="card hide" id="alm">
   <div id="almAlert" class="esc hide" style="margin:0 0 10px"></div>
@@ -99,6 +100,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
   <div class="card"><h2>Alertes SST</h2><div id="listS"></div></div>
   <p class="mut">Cet écran reçoit les SOS et les alertes de prévoyance, comme celui du superviseur.</p>
 </section>
+<p class="mut" id="foot" style="text-align:center;font-size:12px;margin:16px 0 0"></p>
 </main>
 
 <div id="lg" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10;padding:16px"><div class="card" style="width:100%;max-width:360px;margin:0"><h2>Accès superviseur</h2><label for="lgPw">Mot de passe</label><input id="lgPw" type="password" autocomplete="current-password"><p class="mut" id="lgErr" style="color:var(--rd);margin:8px 0 0"></p><div class="row" style="margin-top:12px"><button class="b" id="lgGo" style="flex:1">Se connecter</button><button class="b" id="lgX" style="background:var(--mut)">Annuler</button></div></div></div>
@@ -427,6 +429,22 @@ $('logout').onclick=()=>{supOk=false;try{sessionStorage.removeItem('sw_sup')}cat
 // Onglets
 function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList.toggle('hide',n===1);[1,2,3].forEach(i=>{$('v'+i).classList.toggle('hide',n!==i);$('t'+i).classList.toggle('on',n===i)});render()}
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
+
+// Version de l'application : à modifier ici ET dans version.json à chaque mise en ligne
+const APP_VERSION='1.0.0',APP_DATE='23/12/2026';
+$('ver').textContent='v'+APP_VERSION;
+$('foot').textContent='SafeWork PTI · version '+APP_VERSION+' du '+APP_DATE;
+async function checkUpdate(){
+  try{
+    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const j=await r.json();
+    if(j&&j.version&&j.version!==APP_VERSION){$('updV').textContent='v'+j.version;$('upd').classList.remove('hide')}
+    else $('upd').classList.add('hide');
+  }catch(e){}
+}
+$('updBtn').onclick=()=>{location.href=location.pathname+'?maj='+Date.now()};
+checkUpdate();setInterval(checkUpdate,600000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 render();initCloud();initSst();
 </script>

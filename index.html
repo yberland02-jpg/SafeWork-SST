@@ -79,6 +79,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
   <div class="card"><h2>Alerte SOS (prévient les SST et le superviseur)</h2>
     <button class="sos" id="sos">SOS</button>
     <input id="sstMsg" placeholder="Lieu / situation (facultatif)" style="margin-top:10px"><p class="mut" style="text-align:center;margin:8px 0 0">Prévient les SST et le superviseur. Compte à rebours de 5 s pour annuler.</p>
+    <p id="sendStatus" class="mut" style="text-align:center;margin:8px 0 0;font-weight:600"></p>
   </div>
   <div class="card"><h2>Minuteur de prévoyance</h2>
     <div id="pIdle"><div class="row"><select id="dur"><option value="1">1 min (test)</option><option value="15">15 min</option><option value="30" selected>30 min</option><option value="60">1 h</option><option value="120">2 h</option></select><button class="b" id="pGo">Démarrer</button></div>
@@ -108,7 +109,12 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 <section id="v3" class="hide">
   <div class="card"><h2>Recevoir les SOS sur ce téléphone</h2>
   <select id="meSst" aria-label="Mon nom"></select>
+  <p class="mut" style="margin:8px 0 0">Gratuit : installez l’application <b>ntfy</b> (Android ou iPhone), puis appuyez sur « S’abonner ».</p>
+  <button class="b" id="ntfySub" style="width:100%;margin-top:8px">📲 S’abonner dans ntfy</button>
+  <div class="row" style="margin-top:8px"><button class="b" id="ntfyCopy" style="flex:1;background:var(--mut)">Copier le sujet</button><button class="b" id="ntfyTest" style="flex:1;background:var(--mut)">🔔 Tester</button></div>
+  <p class="mut" id="ntfyMsg" style="margin:8px 0 0"></p>
   <button class="b" id="pushBtn" style="width:100%;margin-top:8px">🔔 Activer les notifications</button>
+  <button class="b" id="pushTest" style="width:100%;margin-top:8px;background:var(--mut)">📲 Tester la réception (écran verrouillé)</button>
   <p class="mut" id="pushMsg" style="margin:8px 0 0">Seuls les SST de la liste peuvent s’inscrire. À faire une fois sur chaque téléphone.</p>
 </div>
   <div class="card"><h2>Alertes SST</h2><div id="listS"></div></div>
@@ -191,8 +197,10 @@ function initCloud(){
 
 function raise(type,msg){
   const a=load();
-  a.unshift({id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:whoName(),at:new Date().toLocaleString('fr-FR'),ok:false});
+  const al={id:Date.now(),type,msg:msg||'',hall:$('hall').value,who:whoName(),at:new Date().toLocaleString('fr-FR'),ok:false};
+  a.unshift(al);
   save(a);render();
+  if(type==='SOS')notifySst(al);
 }
 
 function fill(el,a){
@@ -412,16 +420,16 @@ function initSst(){
   }else{try{SST=JSON.parse(localStorage.getItem(SST_KEY)||'[]')}catch(e){SST=[]}renderSst()}
 }
 function renderSst(){
-  $('sstList').innerHTML=SST.length?SST.map(x=>'<div class="alert" style="border-color:'+(x.actif?'var(--gn)':'var(--bd)')+'"><b>'+esc(x.nom)+'</b>'+(x.tel?' · '+esc(x.tel):'')+'<div class="mut">'+(x.notif?'📲 notifications activées':'notifications non activées')+(x.actif?'':' · suspendu')+'</div><a href="#" data-sst="'+x.id+'" data-act="toggle">'+(x.actif?'Suspendre':'Réactiver')+'</a> · <a href="#" data-sst="'+x.id+'" data-act="del">Supprimer</a></div>').join(''):'<p class="mut">Aucun SST inscrit.</p>';
+  $('sstList').innerHTML=SST.length?SST.map(x=>'<div class="alert" style="border-color:'+(x.actif?'var(--gn)':'var(--bd)')+'"><b>'+esc(x.nom)+'</b>'+(x.tel?' · '+esc(x.tel):'')+'<div class="mut">'+(x.topic?'🔔 prêt pour ntfy':'ntfy : sujet créé à la 1re inscription')+(x.notif?' · 📲 push Firebase':'')+(x.actif?'':' · suspendu')+'</div><a href="#" data-sst="'+x.id+'" data-act="toggle">'+(x.actif?'Suspendre':'Réactiver')+'</a> · <a href="#" data-sst="'+x.id+'" data-act="del">Supprimer</a></div>').join(''):'<p class="mut">Aucun SST inscrit.</p>';
   let me='';try{me=localStorage.getItem('sw_me_sst')||''}catch(e){}
   const cur=$('meSst').value||me;
   $('meSst').innerHTML='<option value="">Choisir mon nom…</option>'+SST.map(x=>'<option value="'+x.id+'">'+esc(x.nom)+'</option>').join('');
   $('meSst').value=cur;
-  $('sstNote').textContent=hasCloud()?'Seuls les SST actifs avec notifications activées sont alertés par le serveur.':'Mode local : la liste reste sur cet appareil et aucune notification ne peut être envoyée (Firebase requis).';
+  $('sstNote').textContent=hasCloud()?'Chaque SOS prévient par notification les SST actifs abonnés à ntfy (gratuit).':'Mode local : la liste reste sur cet appareil et aucune notification ne peut être envoyée (Firebase requis).';
 }
 $('sstAdd').onclick=()=>{
   const nom=$('sstNom').value.trim(),tel=$('sstTel').value.trim();if(!nom)return;
-  const o={nom,tel,actif:true};
+  const o={nom,tel,actif:true,topic:newTopic()};
   if(sstRef)sstRef.push(o);else{SST.push(Object.assign({id:String(Date.now())},o));sstSaveLocal();renderSst()}
   $('sstNom').value='';$('sstTel').value='';
 };
@@ -452,6 +460,59 @@ $('pushBtn').onclick=async()=>{
   }catch(e){m('Échec de l’inscription : '+((e&&e.message)||'erreur'))}
 };
 
+// Notifications gratuites via ntfy (https://ntfy.sh) : un sujet secret par SST
+const NTFY_SERVER='https://ntfy.sh';
+function newTopic(){const a=new Uint8Array(12);crypto.getRandomValues(a);return 'safework-'+[...a].map(b=>b.toString(16).padStart(2,'0')).join('')}
+function ntfyPublish(topic,o){return fetch(NTFY_SERVER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({topic},o))})}
+async function notifySst(al){
+  const st=$('sendStatus'),set=t=>{if(st)st.textContent=t};
+  set('Envoi aux SST…');
+  const L=SST.filter(x=>x.actif&&x.topic);
+  if(!L.length){set('⚠️ Aucun SST abonné aux notifications : prévenez-les par téléphone ou appelez les secours (15/18/112).');return}
+  const lieu=[al.hall,al.msg].filter(Boolean).join(' - ');
+  const m={title:'🚨 SOS'+(al.hall?' - '+al.hall:''),message:al.who+' demande de l’aide'+(lieu?' ('+lieu+')':''),priority:5,tags:['rotating_light'],click:location.href.split('#')[0].split('?')[0]};
+  const r=await Promise.allSettled(L.map(x=>ntfyPublish(x.topic,m).then(res=>{if(!res.ok)throw new Error(res.status)})));
+  const ok=r.filter(x=>x.status==='fulfilled').length;
+  set(ok?'✔ '+ok+' SST prévenu'+(ok>1?'s':'')+' sur '+L.length+'.':'⚠️ Notification impossible (connexion ?) : prévenez les SST par téléphone ou appelez les secours (15/18/112).');
+}
+const nMsg=t=>{$('ntfyMsg').textContent=t};
+async function myTopic(){
+  const id=$('meSst').value;if(!id){nMsg('Choisissez votre nom dans la liste.');return null}
+  const x=SST.find(y=>y.id===id);if(!x)return null;
+  if(!x.topic){x.topic=newTopic();if(sstRef)await sstRef.child(id).update({topic:x.topic});else sstSaveLocal()}
+  try{localStorage.setItem('sw_me_sst',id)}catch(e){}
+  return x.topic;
+}
+$('ntfySub').onclick=async()=>{
+  const t=await myTopic();if(!t)return;
+  nMsg('Ouverture de ntfy… Sinon, ouvrez ntfy, touchez + et saisissez ce sujet : '+t);
+  location.href='ntfy://'+new URL(NTFY_SERVER).host+'/'+t;
+};
+$('ntfyCopy').onclick=async()=>{
+  const t=await myTopic();if(!t)return;
+  try{await navigator.clipboard.writeText(t);nMsg('Sujet copié. Dans ntfy : touchez +, collez le sujet, serveur ntfy.sh.')}
+  catch(e){nMsg('Copiez ce sujet dans ntfy : '+t)}
+};
+$('ntfyTest').onclick=async()=>{
+  const t=await myTopic();if(!t)return;
+  try{
+    const r=await ntfyPublish(t,{title:'✅ Test SafeWork',message:'Notification reçue : un SOS s’affichera ainsi, même écran verrouillé.',priority:5,tags:['white_check_mark']});
+    nMsg(r.ok?'Test envoyé : verrouillez maintenant l’écran, la notification arrive en quelques secondes.':'Échec du test (code '+r.status+').');
+  }catch(e){nMsg('Échec du test : pas de connexion à ntfy.')}
+};
+// Les boutons Firebase (payants) ne s'affichent que si la clé Web Push est renseignée
+if(!VAPID_KEY)['pushBtn','pushTest','pushMsg'].forEach(i=>$(i).classList.add('hide'));
+
+$('pushTest').onclick=async()=>{
+  const m=t=>{$('pushMsg').textContent=t},id=$('meSst').value;
+  if(!id){m('Choisissez votre nom dans la liste.');return}
+  if(!sstRef){m('Les notifications nécessitent Firebase (voir README).');return}
+  try{
+    await firebase.database().ref('pti/tests').push({sstId:id,at:Date.now()});
+    m('Test envoyé : verrouillez maintenant l’écran, la notification arrive dans quelques secondes.');
+  }catch(e){m('Échec de l’envoi du test : '+((e&&e.message)||'erreur'))}
+};
+
 // Connexion superviseur (SHA-256 du mot de passe, voir README pour le changer)
 const SUP_HASH="c152ece4be775acfdb466f8aac05af5f80464a7fdf23d0a786bfd126bc5ba6a4";
 let supOk=false;try{supOk=sessionStorage.getItem('sw_sup')==='1'}catch(e){}
@@ -473,7 +534,7 @@ function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 
 // Version de l'application : à modifier ici ET dans version.json à chaque mise en ligne
-const APP_VERSION='1.1.1',APP_DATE='23/12/2026';
+const APP_VERSION='1.3.0',APP_DATE='23/12/2026';
 $('ver').textContent='v'+APP_VERSION;
 $('foot').textContent='SafeWork PTI · version '+APP_VERSION+' du '+APP_DATE;
 async function checkUpdate(){

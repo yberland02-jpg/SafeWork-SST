@@ -56,6 +56,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
 .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi{background:var(--bg);border-radius:10px;padding:8px;text-align:center}.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:var(--mut)}
 .ch{margin-top:14px}.ch h3{font-size:14px;margin:0 0 6px}.br{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trk{background:var(--bg);border-radius:6px}.br i{display:block;height:12px;border-radius:6px;background:var(--ac)}.br b{text-align:right}
 .esc{margin-top:6px;padding:6px 10px;border-radius:8px;background:var(--rd);color:#fff;font-size:14px;font-weight:600}
+.zg{font-size:12px;font-weight:600;color:var(--mut);margin:10px 0 2px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .pcs{margin-top:8px;padding:8px 10px;border:1px dashed var(--bd);border-radius:8px;font-size:14px}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;flex-direction:column;color:#fff;z-index:9;text-align:center;padding:20px}
@@ -132,7 +133,7 @@ textarea{width:100%;min-height:70px;padding:10px;border:1px solid var(--bd);bord
   <div class="chk"><input type="checkbox" class="pcA" id="a5" value="Faux déclenchement"><label for="a5" style="margin:0">Faux déclenchement</label></div>
   <label for="pcReprise">Reprise du travail</label>
   <select id="pcReprise"><option value="">Choisir…</option><option>Oui</option><option>Non</option></select>
-  <label>Zones blessées</label><div class="g2" id="pcZ"></div>
+  <label>Zones blessées</label><div id="pcZ"></div>
   <label>Nature des blessures</label><div class="g2" id="pcN"></div>
   <label for="pcAutre">Autre blessure ou précision (côté gauche/droit, gravité…)</label><input id="pcAutre" placeholder="Ex. : main droite, doigts écrasés">
   <label for="pcNote">Observations (blessures, lieu, circonstances)</label><textarea id="pcNote"></textarea>
@@ -230,12 +231,20 @@ $('pStop').onclick=stopP;
 let pcId=null;
 const ESC=120000;
 setInterval(render,15000);
-const ZONES=['Tête','Yeux','Visage / mâchoire','Oreilles','Cou / nuque','Thorax / côtes','Dos / colonne','Abdomen','Épaule','Bras / coude','Main(s) / doigts','Hanche / bassin','Jambe / genou','Pied / cheville','Aucune blessure visible'];
-const NAT=['Coupure / plaie','Brûlure','Fracture suspectée','Contusion / hématome','Entorse / luxation','Projection chimique','Électrisation','Écrasement','Chute de hauteur','Perte de connaissance','Saignement important','Difficulté respiratoire'];
+const ZGROUPS=[['Tête et cou', ['Tête / crâne', 'Visage / mâchoire', 'Œil droit', 'Œil gauche', 'Oreille droite', 'Oreille gauche', 'Cou / nuque', null]], ['Tronc', ['Thorax / côtes', 'Abdomen', 'Dos (haut)', 'Dos (lombaires)', 'Bassin / hanche', null]], ['Membre supérieur', ['Épaule droite', 'Épaule gauche', 'Bras / coude droit', 'Bras / coude gauche', 'Avant-bras droit', 'Avant-bras gauche', 'Poignet droit', 'Poignet gauche', 'Main droite', 'Main gauche', 'Doigt(s) main droite', 'Doigt(s) main gauche']], ['Membre inférieur', ['Cuisse droite', 'Cuisse gauche', 'Genou droit', 'Genou gauche', 'Jambe droite', 'Jambe gauche', 'Cheville droite', 'Cheville gauche', 'Pied droit', 'Pied gauche', 'Orteil(s) pied droit', 'Orteil(s) pied gauche']], ['Autre', ['Aucune blessure visible']]];
+function mkZones(){
+  let i=0;
+  $('pcZ').innerHTML=ZGROUPS.map(g=>'<div class="zg">'+g[0]+'</div><div class="g2">'+g[1].map(v=>{
+    if(v===null)return '<div></div>';
+    const k=i++;
+    return '<div class="chk"><input type="checkbox" class="pcZk" id="pcZk'+k+'" value="'+v+'"><label for="pcZk'+k+'" style="margin:0">'+v+'</label></div>';
+  }).join('')+'</div>').join('');
+}
+const NAT=['Coupure / plaie (tôle, arête vive)', 'Écrasement / pincement', 'Sectionnement / amputation', 'Projection dans l’œil (étincelle, particule)', 'Brûlure thermique (métal chaud, soudage)', 'Brûlure chimique / projection de produit', 'Coup d’arc (soudage)', 'Électrisation', 'Inhalation (fumées, gaz, poussières)', 'Choc par objet ou charge', 'Heurt par chariot ou engin', 'Chute de hauteur', 'Chute de plain-pied / glissade', 'Contusion / hématome', 'Entorse / luxation', 'Fracture suspectée', 'Blessure de manutention (dos, effort)', 'Injection sous pression (hydraulique)', 'Saignement important', 'Perte de connaissance / malaise', 'Difficulté respiratoire', 'Coup de chaleur'];
 function mk(id,cls,l){$(id).innerHTML=l.map((v,i)=>'<div class="chk"><input type="checkbox" class="'+cls+'" id="'+cls+i+'" value="'+v+'"><label for="'+cls+i+'" style="margin:0">'+v+'</label></div>').join('')}
 function chk(cls){return [...document.querySelectorAll('.'+cls)].filter(c=>c.checked).map(c=>c.value)}
 function setChk(cls,a){document.querySelectorAll('.'+cls).forEach(c=>{c.checked=(a||[]).includes(c.value)})}
-mk('pcZ','pcZk',ZONES);mk('pcN','pcNk',NAT);
+mkZones();mk('pcN','pcNk',NAT);
 function pcHtml(x){const p=x.pc;return '<div class="pcs"><b>'+esc(p.st)+'</b> · '+esc(p.who)+' · '+p.at+(p.reprise?'<br>Reprise du travail : '+esc(p.reprise):'')+(p.zones&&p.zones.length?'<br>Zones blessées : '+p.zones.map(esc).join(', '):'')+(p.types&&p.types.length?'<br>Nature : '+p.types.map(esc).join(', '):'')+(p.autre?'<br>Précision : '+esc(p.autre):'')+(p.act.length?'<br>Actions : '+p.act.map(esc).join(', '):'')+(p.note?'<br>Notes : '+esc(p.note):'')+'<br><a href="#" data-id="'+x.id+'">Modifier la prise en charge</a></div>'}
 function openPc(id){
   pcId=id;const x=load().find(y=>String(y.id)===id);if(!x)return;const p=x.pc||{};
@@ -485,7 +494,7 @@ function tab(n){if(n===2&&!supOk){openLogin();return}curTab=n;$('alm').classList
 $('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);$('t3').onclick=()=>tab(3);
 
 // Version de l'application : à modifier ici ET dans version.json à chaque mise en ligne
-const APP_VERSION='1.3.3',APP_DATE='23/12/2026';
+const APP_VERSION='1.3.5',APP_DATE='23/12/2026';
 $('ver').textContent='v'+APP_VERSION;
 $('foot').textContent='SafeWork PTI · version '+APP_VERSION+' du '+APP_DATE;
 async function checkUpdate(){

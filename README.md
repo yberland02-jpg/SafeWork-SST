@@ -42,42 +42,10 @@ Sans Firebase, l'application fonctionne mais chaque appareil ne voit que ses pro
   « 🖨️ Imprimer le rapport » sous l'alerte (une seule page A4 : alerte, intervention, état de la victime, signatures ; la taille du texte s'ajuste
   automatiquement pour que tout tienne sur la page).
 
-## 4. Notifications gratuites aux SST (application ntfy)
+## 4. Notifications push aux SST inscrits (option payante : forfait Firebase Blaze)
 
-Solution **100 % gratuite** : l'application **ntfy** (Android et iPhone) reçoit les SOS sur le téléphone, écran verrouillé.
-Elle demande la base Firebase de l'étape 2 (forfait gratuit « Spark ») pour partager la liste des SST ; pas de forfait payant.
-
-### Mise en route
-1. **Superviseur** : onglet Superviseur > « SST inscrits » > ajouter chaque SST. Un sujet ntfy secret est créé pour chacun.
-2. **Chaque SST** : installer ntfy (Play Store, F-Droid ou App Store), ouvrir SafeWork > onglet SST, choisir son nom,
-   puis « S'abonner dans ntfy ». Si le lien ne s'ouvre pas : « Copier le sujet », puis dans ntfy touchez **+**, collez le sujet
-   (serveur ntfy.sh).
-3. **Tester** : bouton « 🔔 Tester », puis verrouiller l'écran : la notification « ✅ Test SafeWork » doit arriver.
-4. À chaque SOS, l'application envoie une notification de **priorité maximale** à chaque SST actif abonné.
-   Le travailleur voit « ✔ N SST prévenus », ou un message d'échec lui disant d'appeler (15/18/112).
-
-### Réglages du téléphone (une fois par SST)
-- **Android** :
-  - dans ntfy > Paramètres > Notifications : activer « Keep alerting for highest priority » (alarme répétée
-    jusqu'à ce qu'on balaie la notification, pour la priorité maximale) ;
-  - Réglages Android > Applications > ntfy > Notifications : ouvrir le canal de priorité maximale (« Urgent »)
-    et activer « Ignorer Ne pas déranger » ;
-  - désactiver l'optimisation de batterie pour ntfy.
-- **iPhone** : autoriser les notifications. Les alertes critiques (qui passent outre le mode silencieux) ne sont pas
-  prises en charge : ajouter ntfy aux applications autorisées du mode Concentration utilisé.
-
-### Limites et sécurité
-- Le nom du sujet joue le rôle de **mot de passe** : quiconque le connaît peut lire ou envoyer des messages sur ce sujet.
-  Les sujets sont enregistrés dans la liste des SST, lisible par toute personne connaissant l'adresse de la base
-  (règles ouvertes). Les messages contiennent le nom du travailleur et le lieu.
-- **Pas de rappel automatique** : un seul message par SOS (le bandeau rouge de relance dans l'application reste actif).
-  Seul le SOS envoie une notification, pas l'alerte de prévoyance.
-- Le service public ntfy.sh gratuit a des quotas de messages (voir ntfy.sh) ; ntfy peut aussi être auto-hébergé.
-
-## 5. Option payante : notifications Firebase (forfait Blaze)
-
-Cette option remplace ntfy et ajoute des rappels automatiques, mais exige le forfait Firebase Blaze (carte bancaire).
-Elle s'active en renseignant `VAPID_KEY` dans `index.html`.
+Sans cette option, l'alarme sonne uniquement sur les appareils où la page est ouverte. Elle s'active en renseignant
+`VAPID_KEY` dans `index.html` ; sans cette clé, la carte de notifications est masquée.
 
 
 Seuls les SST **inscrits dans la liste** reçoivent les SOS, sur leur téléphone, même page fermée.

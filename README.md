@@ -39,7 +39,7 @@ Sans Firebase, l'application fonctionne mais chaque appareil ne voit que ses pro
   fait sonner et vibrer l'appareil, avec une relance rouge après 2 minutes.
 - **Superviseur** : statistiques, bouton d'export Excel (alertes, statistiques, camemberts).
 - **Rapport d'intervention** : une fois la prise en charge « Clôturée », le superviseur voit un bouton
-  « 🖨️ Imprimer le rapport » sous l'alerte (une seule page A4 : alerte, intervention, état de la victime, signatures ; la taille du texte s'ajuste
+  « 🖨️ Imprimer le rapport » sous l'alerte (une seule page A4 : alerte, intervention, blessures et suites, signatures ; la taille du texte s'ajuste
   automatiquement pour que tout tienne sur la page).
 
 ## 4. Notifications push aux SST inscrits (option payante : forfait Firebase Blaze)
@@ -139,6 +139,6 @@ Pour une vraie protection, utilisez Firebase Authentication et restreignez les r
 
 Les règles fournies ouvrent la base en lecture et écriture à toute personne connaissant l'adresse :
 elles servent à tester. L'application enregistre des informations sur la santé de personnes
-(blessures, état de la victime) : avant un usage réel, ajoutez une authentification
+(blessures, suites de l’intervention) : avant un usage réel, ajoutez une authentification
 (Firebase Authentication) et restreignez les règles, par exemple `".read": "auth != null"`,
 et vérifiez les obligations RGPD (information des salariés, durée de conservation, accès).
